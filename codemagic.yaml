@@ -1,0 +1,38 @@
+workflows:
+  rivulet-tvos-enthusiast:
+    name: Rivulet tvOS (Full FEL + Atmos + DTS:X)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    environment:
+      xcode: 27.2
+
+    scripts:
+      - name: Enable FEL, TrueHD Atmos, and DTS:X
+        script: |
+          xcodebuild -version
+          python3 Scripts/enthusiast-build.py --fel --height-audio
+          cp RivuletCore/Config/Secrets.swift.template RivuletCore/Config/Secrets.swift
+
+      - name: Build unsigned tvOS app
+        script: |
+          xcodebuild \
+            -project Rivulet.xcodeproj \
+            -scheme "Rivulet" \
+            -configuration Release \
+            -destination 'generic/platform=tvOS' \
+            -derivedDataPath "$CM_BUILD_DIR/build" \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          test -d "$CM_BUILD_DIR/build/Build/Products/Release-appletvos/Rivulet.app"
+
+      - name: Package unsigned IPA
+        script: |
+          cd "$CM_BUILD_DIR"
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-appletvos/Rivulet.app Payload/
+          zip -qry Rivulet-unsigned.ipa Payload
+
+    artifacts:
+      - Rivulet-unsigned.ipa
